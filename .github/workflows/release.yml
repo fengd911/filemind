@@ -1,0 +1,252 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Setup uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install Python dependencies & run tests
+        working-directory: backend
+        run: |
+          uv sync
+          uv run pytest -q
+
+      - name: Build PyInstaller Windows sidecar (--onedir --noconsole)
+        working-directory: backend
+        shell: pwsh
+        run: |
+          uv run pyinstaller `
+            --noconfirm --clean --onedir --noconsole `
+            --name filemind-backend `
+            --paths . `
+            --collect-data jieba `
+            --collect-data pypinyin `
+            --collect-submodules uvicorn `
+            --collect-all watchdog `
+            --collect-binaries blake3 `
+            --collect-binaries rapidfuzz `
+            --hidden-import mammoth `
+            --hidden-import pypdf `
+            --hidden-import docx `
+            --hidden-import openpyxl `
+            --hidden-import pptx `
+            --hidden-import send2trash `
+            --hidden-import send2trash.plat_win_modern `
+            --hidden-import send2trash.plat_win_legacy `
+            run_sidecar.py
+          New-Item -ItemType Directory -Force -Path ..\src-tauri\resources\backend | Out-Null
+          Copy-Item -Recurse -Force dist\filemind-backend\* ..\src-tauri\resources\backend\
+
+      - name: Smoke-test standalone Windows sidecar
+        shell: pwsh
+        run: |
+          $homeDir = Join-Path $env:RUNNER_TEMP "fm_win_smoke"
+          New-Item -ItemType Directory -Force -Path $homeDir | Out-Null
+          $env:FILEMIND_HOME = $homeDir
+          $env:FILEMIND_PORT = "47399"
+          $exe = Resolve-Path "src-tauri\resources\backend\filemind-backend.exe"
+          $proc = Start-Process -FilePath $exe -WorkingDirectory $env:RUNNER_TEMP -PassThru
+          $ok = $false
+          for ($i = 0; $i -lt 30; $i++) {
+            Start-Sleep -Seconds 1
+            try {
+              $res = Invoke-RestMethod -Uri "http://127.0.0.1:47399/health" -TimeoutSec 2
+              if ($res.status -eq "ok") {
+                Write-Host "Smoke test OK: $($res | ConvertTo-Json -Compress)"
+                $ok = $true
+                break
+              }
+            } catch {}
+          }
+          Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
+          Remove-Item -Recurse -Force $homeDir -ErrorAction SilentlyContinue
+          if (-not $ok) { throw "Windows sidecar smoke test failed" }
+
+      - name: Install JS deps & build Tauri Windows installers
+        run: |
+          npm ci
+          npm run tauri build -- --bundles nsis,msi
+
+      - name: Upload Windows installers
+        uses: actions/upload-artifact@v4
+        with:
+          name: filemind-windows
+          path: |
+            src-tauri/target/release/bundle/nsis/*.exe
+            src-tauri/target/release/bundle/msi/*.msi
+          if-no-files-found: error
+
+  build-macos:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Setup uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install Python dependencies & run tests
+        working-directory: backend
+        run: |
+          uv sync
+          uv run pytest -q
+
+      - name: Build PyInstaller macOS sidecar (--onedir)
+        working-directory: backend
+        run: |
+          uv run pyinstaller \
+            --noconfirm --clean --onedir \
+            --name filemind-backend \
+            --paths . \
+            --collect-data jieba \
+            --collect-data pypinyin \
+            --collect-submodules uvicorn \
+            --collect-all watchdog \
+            --collect-binaries blake3 \
+            --collect-binaries rapidfuzz \
+            --hidden-import mammoth \
+            --hidden-import pypdf \
+            --hidden-import docx \
+            --hidden-import openpyxl \
+            --hidden-import pptx \
+            --hidden-import send2trash \
+            --hidden-import send2trash.plat_osx \
+            --hidden-import send2trash.plat_osx_pyobjc \
+            --hidden-import send2trash.plat_osx_ctypes \
+            run_sidecar.py
+          mkdir -p ../src-tauri/resources/backend
+          cp -R dist/filemind-backend/* ../src-tauri/resources/backend/
+          chmod +x ../src-tauri/resources/backend/filemind-backend
+
+      - name: Smoke-test standalone macOS sidecar
+        run: |
+          TMP_HOME="$(mktemp -d)"
+          env -u PYTHONPATH FILEMIND_HOME="$TMP_HOME" FILEMIND_PORT=47398 \
+            src-tauri/resources/backend/filemind-backend &
+          PID=$!
+          OK=0
+          for i in $(seq 1 30); do
+            sleep 1
+            if curl -sf http://127.0.0.1:47398/health | grep -q '"ok"'; then
+              echo "macOS sidecar smoke test OK"
+              OK=1
+              break
+            fi
+          done
+          kill "$PID" 2>/dev/null || true
+          rm -rf "$TMP_HOME"
+          test "$OK" -eq 1
+
+      - name: Install JS deps & build Tauri macOS app
+        run: |
+          npm ci
+          npm run tauri build -- --bundles app
+
+      - name: Ad-hoc sign FileMind.app & package DMG
+        run: |
+          VERSION="$(node -p "require('./package.json').version")"
+          APP="src-tauri/target/release/bundle/macos/FileMind.app"
+          DMG_DIR="src-tauri/target/release/bundle/dmg"
+          DMG="$DMG_DIR/FileMind_${VERSION}_aarch64_standalone.dmg"
+          xattr -cr "$APP"
+          find "$APP/Contents/Resources" -type f \( -name "*.dylib" -o -name "*.so" \) -exec codesign --force --sign - {} \;
+          codesign --force --sign - "$APP/Contents/Resources/backend/filemind-backend"
+          codesign --force --deep --sign - "$APP"
+          codesign --verify --deep --strict --verbose=2 "$APP"
+          mkdir -p "$DMG_DIR"
+          rm -f "$DMG"
+          hdiutil create -volname FileMind -srcfolder "$APP" -ov -format UDZO "$DMG"
+
+      - name: Upload macOS DMG
+        uses: actions/upload-artifact@v4
+        with:
+          name: filemind-macos
+          path: src-tauri/target/release/bundle/dmg/*.dmg
+          if-no-files-found: error
+
+  publish-release:
+    needs: [build-windows, build-macos]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: List release assets
+        run: ls -lh release-assets
+
+      - name: Create or update GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: FileMind ${{ github.ref_name }}
+          body: |
+            ## FileMind ${{ github.ref_name }} 双平台独立安装包
+
+            本地优先（Local-First）的个人文件极速检索、程序内多格式预览、离线备份盘快照与下载统一归集工具。所有安装包均为**完全独立版**，无需安装 Python / Node.js / uv。
+
+            ### 下载说明
+            - **macOS（Apple Silicon M1/M2/M3/M4）**：下载 `FileMind_*_aarch64_standalone.dmg`
+            - **Windows（64 位，推荐）**：下载 `FileMind_*_x64-setup.exe`（NSIS 安装包）或 `FileMind_*_x64_en-US.msi`
+
+            ---
+
+            ### macOS 安装步骤
+            1. 双击打开 `.dmg`，将 **`FileMind.app`** 拖进 **「应用程序（Applications）」** 文件夹。
+            2. 首次打开如提示“无法验证开发者 / 未公证”，请前往 **系统设置 → 隐私与安全性** 底部点击 **「仍要打开」**（如仍提示损坏，可在终端执行 `sudo xattr -cr /Applications/FileMind.app`）。
+            3. 如需索引/归集微信接收的文件，前往 **系统设置 → 隐私与安全性 → 完全磁盘访问权限**，勾选 **`FileMind.app`**。
+            4. 运行日志路径：`~/Library/Logs/FileMind/backend.log`。
+
+            ### Windows 安装步骤
+            1. 双击运行 `FileMind_*_x64-setup.exe`（或 `.msi`）按向导完成安装。
+            2. 首次运行如出现 **Windows Defender SmartScreen「Windows 已保护你的电脑」** 提示（未购买商业代码签名证书的正常现象），点击 **「更多信息」→「仍要运行」**。
+            3. Windows 版已内置无黑框后台服务、自动探测浏览器 `Downloads` 与微信 `WeChat Files` / `xwechat_files` 目录（含注册表自定义保存路径）、`Zone.Identifier` 下载来源识别、资源管理器定位与电源节能模式。
+            4. 运行日志路径：`%LOCALAPPDATA%\FileMind\logs\backend.log`。
+
+            ---
+
+            ### 首次使用指南
+            1. 启动后会自动跳转到「设置」页，先选择你的**工作主文件夹**。
+            2. 在「设置」中添加需要索引的下载来源（浏览器 / 微信 / 飞书）或离线备份盘目录，点击 **「重建索引」**。
+            3. 常用快捷键：`Alt+Space` 全局唤起、`↑↓` 切换并实时预览、`Enter` 打开、`Ctrl/⌘+Enter` 定位、`Ctrl/⌘+Y` 或 `Space` 快速预览、`Esc` 收起。
+            4. 「收件箱」自动定时归集默认关闭，确认移动归档风险提示后即可开启；所有移动均记录日志并支持一键还原。
+          files: release-assets/*

@@ -8,6 +8,7 @@ import os
 import re
 import sqlite3
 import subprocess
+import sys
 import threading
 import time
 from pathlib import Path
@@ -48,6 +49,31 @@ _BATT_PERCENT_RE = re.compile(r"(\d+)%")
 _battery_cache: tuple[float, bool] = (0.0, False)
 
 
+def _windows_battery_throttled() -> bool:
+    """Use Win32 GetSystemPowerStatus via ctypes (no console popup)."""
+    try:
+        import ctypes
+
+        class _SystemPowerStatus(ctypes.Structure):
+            _fields_ = [
+                ("ACLineStatus", ctypes.c_byte),
+                ("BatteryFlag", ctypes.c_byte),
+                ("BatteryLifePercent", ctypes.c_byte),
+                ("SystemStatusFlag", ctypes.c_byte),
+                ("BatteryLifeTime", ctypes.c_ulong),
+                ("BatteryFullLifeTime", ctypes.c_ulong),
+            ]
+
+        status = _SystemPowerStatus()
+        if ctypes.windll.kernel32.GetSystemPowerStatus(ctypes.byref(status)):  # type: ignore[attr-defined]
+            # ACLineStatus == 0 means offline (on battery); 255 means unknown
+            if status.ACLineStatus == 0 and 0 <= status.BatteryLifePercent < 30:
+                return True
+    except Exception:
+        return False
+    return False
+
+
 def should_throttle_for_battery(enabled: bool = True) -> bool:
     """Return True if running on battery power with < 30% charge (cached 60s)."""
     global _battery_cache
@@ -58,21 +84,24 @@ def should_throttle_for_battery(enabled: bool = True) -> bool:
     if now - cached_ts < 60.0:
         return cached_val
     throttled = False
-    try:
-        proc = subprocess.run(
-            ["pmset", "-g", "batt"],
-            capture_output=True,
-            text=True,
-            timeout=1.5,
-            check=False,
-        )
-        out = proc.stdout or ""
-        if "Battery Power" in out:
-            m = _BATT_PERCENT_RE.search(out)
-            if m and int(m.group(1)) < 30:
-                throttled = True
-    except Exception:
-        throttled = False
+    if sys.platform == "win32":
+        throttled = _windows_battery_throttled()
+    elif sys.platform == "darwin":
+        try:
+            proc = subprocess.run(
+                ["pmset", "-g", "batt"],
+                capture_output=True,
+                text=True,
+                timeout=1.5,
+                check=False,
+            )
+            out = proc.stdout or ""
+            if "Battery Power" in out:
+                m = _BATT_PERCENT_RE.search(out)
+                if m and int(m.group(1)) < 30:
+                    throttled = True
+        except Exception:
+            throttled = False
     _battery_cache = (now, throttled)
     return throttled
 

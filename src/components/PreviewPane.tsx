@@ -6,7 +6,7 @@ import { marked } from "marked";
 import * as pdfjsLib from "pdfjs-dist";
 import pdfWorkerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import { api, PreviewResponse, SearchHit } from "../api";
-import { formatBytes, formatTime, renderHighlighted, sourceLabel } from "../utils";
+import { formatBytes, formatTime, isMac, renderHighlighted, sourceLabel } from "../utils";
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
 
@@ -354,14 +354,14 @@ export function PreviewPane({
             disabled={!item.online}
             onClick={() => api.revealFile(item.path).catch((e) => onError(e.message))}
           >
-            Finder 定位
+            {isMac ? "Finder 定位" : "打开所在文件夹"}
           </button>
           <button
             className="btn btn-sm"
             disabled={!item.online}
             onClick={() => api.quicklook(item.path).catch((e) => onError(e.message))}
           >
-            Quick Look (Space)
+            {isMac ? "Quick Look (Space)" : "系统预览 (Space)"}
           </button>
           <button className="btn btn-sm" onClick={() => handleCopyPath(item.path)}>
             {copied ? "已复制" : "复制路径"}
@@ -606,7 +606,7 @@ export function PreviewPane({
                 className="btn btn-primary"
                 onClick={() => api.quicklook(data.path).catch((e) => onError(e.message))}
               >
-                用 macOS Quick Look 预览 (Space)
+                {isMac ? "用 macOS Quick Look 预览 (Space)" : "用系统默认程序预览 (Space)"}
               </button>
             </div>
           </div>

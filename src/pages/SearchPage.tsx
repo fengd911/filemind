@@ -4,6 +4,7 @@ import { PreviewPane } from "../components/PreviewPane";
 import {
   formatBytes,
   formatTime,
+  isMac,
   renderHighlighted,
   renderNameWithIndices,
   sourceLabel,
@@ -224,7 +225,9 @@ export function SearchPage() {
           </label>
 
           <span style={{ marginLeft: "auto" }}>
-            {loading ? "检索中…" : `共 ${hits.length} 条 · ↑↓ 切换 · Enter 打开 · ⌘Y 预览`}
+            {loading
+              ? "检索中…"
+              : `共 ${hits.length} 条 · ↑↓ 切换 · Enter 打开 · ${isMac ? "⌘Y" : "Ctrl+Y"} 预览`}
           </span>
         </div>
       </div>

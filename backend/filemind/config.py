@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import sys
 from pathlib import Path
 from typing import Any, Literal
 
@@ -51,8 +52,13 @@ def get_app_home() -> Path:
     env_home = os.environ.get("FILEMIND_HOME")
     if env_home:
         home = Path(env_home).expanduser()
-    else:
+    elif sys.platform == "win32":
+        base = os.environ.get("LOCALAPPDATA") or str(Path.home() / "AppData" / "Local")
+        home = Path(base) / "FileMind"
+    elif sys.platform == "darwin":
         home = Path.home() / "Library" / "Application Support" / "FileMind"
+    else:
+        home = Path.home() / ".local" / "share" / "FileMind"
     home.mkdir(parents=True, exist_ok=True)
     return home
 

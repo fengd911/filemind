@@ -13,13 +13,20 @@ use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut,
 struct BackendState(Mutex<Option<Child>>);
 
 fn find_uv_binary() -> PathBuf {
-    for candidate in ["/opt/homebrew/bin/uv", "/usr/local/bin/uv"] {
-        let p = Path::new(candidate);
-        if p.exists() {
-            return p.to_path_buf();
-        }
+    #[cfg(target_os = "windows")]
+    {
+        return PathBuf::from("uv");
     }
-    PathBuf::from("uv")
+    #[cfg(not(target_os = "windows"))]
+    {
+        for candidate in ["/opt/homebrew/bin/uv", "/usr/local/bin/uv"] {
+            let p = Path::new(candidate);
+            if p.exists() {
+                return p.to_path_buf();
+            }
+        }
+        PathBuf::from("uv")
+    }
 }
 
 fn backend_port_in_use() -> bool {
@@ -28,8 +35,18 @@ fn backend_port_in_use() -> bool {
 }
 
 fn open_backend_log() -> Option<(Stdio, Stdio)> {
-    let home = std::env::var_os("HOME")?;
-    let log_dir = PathBuf::from(home).join("Library/Logs/FileMind");
+    #[cfg(target_os = "windows")]
+    let log_dir = {
+        let base = std::env::var_os("LOCALAPPDATA")
+            .or_else(|| std::env::var_os("USERPROFILE").map(|p| PathBuf::from(p).join("AppData/Local").into_os_string()))?;
+        PathBuf::from(base).join("FileMind").join("logs")
+    };
+    #[cfg(not(target_os = "windows"))]
+    let log_dir = {
+        let home = std::env::var_os("HOME")?;
+        PathBuf::from(home).join("Library/Logs/FileMind")
+    };
+
     fs::create_dir_all(&log_dir).ok()?;
     let log_path = log_dir.join("backend.log");
     let stdout_file = OpenOptions::new()
@@ -42,6 +59,13 @@ fn open_backend_log() -> Option<(Stdio, Stdio)> {
 }
 
 fn spawn_with_log(cmd: &mut Command) -> Option<Child> {
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        cmd.creation_flags(CREATE_NO_WINDOW);
+    }
+
     if let Some((out, err)) = open_backend_log() {
         cmd.stdout(out).stderr(err);
     }
@@ -71,7 +95,17 @@ fn spawn_backend(app: &tauri::AppHandle) -> Option<Child> {
     #[cfg(not(debug_assertions))]
     {
         if let Ok(res_dir) = app.path().resource_dir() {
-            for rel in ["backend/filemind-backend", "resources/backend/filemind-backend"] {
+            #[cfg(target_os = "windows")]
+            let candidates = [
+                "backend/filemind-backend.exe",
+                "resources/backend/filemind-backend.exe",
+            ];
+            #[cfg(not(target_os = "windows"))]
+            let candidates = [
+                "backend/filemind-backend",
+                "resources/backend/filemind-backend",
+            ];
+            for rel in candidates {
                 let candidate = res_dir.join(rel);
                 if candidate.exists() {
                     let mut cmd = Command::new(&candidate);
@@ -89,7 +123,11 @@ fn spawn_backend(app: &tauri::AppHandle) -> Option<Child> {
         return None;
     }
 
+    #[cfg(target_os = "windows")]
+    let venv_python = backend_dir.join(".venv").join("Scripts").join("python.exe");
+    #[cfg(not(target_os = "windows"))]
     let venv_python = backend_dir.join(".venv/bin/python");
+
     let mut cmd = if venv_python.exists() {
         let mut c = Command::new(venv_python);
         c.args(["-m", "filemind"]);
@@ -134,7 +172,7 @@ pub fn run() {
                 }
             }
 
-            // Menu bar tray icon
+            // Menu bar / system tray icon
             let open_item =
                 MenuItem::with_id(app, "open", "打开 FileMind (Alt+Space)", true, None::<&str>)?;
             let quit_item = MenuItem::with_id(app, "quit", "退出 FileMind", true, None::<&str>)?;

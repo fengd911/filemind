@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 import os
 import subprocess
+import sys
 import threading
 import time
 from contextlib import asynccontextmanager
@@ -86,10 +87,11 @@ class AppState:
 
         def _run() -> None:
             try:
-                try:
-                    os.nice(5)
-                except OSError:
-                    pass
+                if hasattr(os, "nice"):
+                    try:
+                        os.nice(5)
+                    except OSError:
+                        pass
                 settings = load_settings()
                 self.indexing = True
                 throttled = should_throttle_for_battery(settings.battery_saver)
@@ -295,11 +297,20 @@ def create_app(start_workers: bool = True) -> FastAPI:
             raise HTTPException(status_code=403, detail=str(exc)) from exc
         if not target.exists():
             raise HTTPException(status_code=404, detail="文件不存在（可能位于离线备份盘）")
-        subprocess.Popen(
-            ["qlmanage", "-p", str(target)],
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-        )
+        if sys.platform == "darwin":
+            subprocess.Popen(
+                ["qlmanage", "-p", str(target)],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+        elif sys.platform == "win32":
+            os.startfile(str(target))  # type: ignore[attr-defined]
+        else:
+            subprocess.Popen(
+                ["xdg-open", str(target)],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
         return {"ok": True}
 
     @app.get("/settings")
@@ -433,7 +444,12 @@ def create_app(start_workers: bool = True) -> FastAPI:
         p = Path(payload.path).expanduser()
         if not p.exists():
             raise HTTPException(status_code=404, detail="文件不存在（可能位于离线备份盘）")
-        subprocess.run(["open", str(p)], check=False)
+        if sys.platform == "win32":
+            os.startfile(str(p))  # type: ignore[attr-defined]
+        elif sys.platform == "darwin":
+            subprocess.run(["open", str(p)], check=False)
+        else:
+            subprocess.run(["xdg-open", str(p)], check=False)
         record_file_open(state.conn, p, lock=state.db_lock)
         return {"ok": True}
 
@@ -442,7 +458,12 @@ def create_app(start_workers: bool = True) -> FastAPI:
         p = Path(payload.path).expanduser()
         if not p.exists():
             raise HTTPException(status_code=404, detail="文件不存在（可能位于离线备份盘）")
-        subprocess.run(["open", "-R", str(p)], check=False)
+        if sys.platform == "win32":
+            subprocess.Popen(["explorer", f"/select,{os.path.normpath(str(p))}"])
+        elif sys.platform == "darwin":
+            subprocess.run(["open", "-R", str(p)], check=False)
+        else:
+            subprocess.run(["xdg-open", str(p.parent)], check=False)
         return {"ok": True}
 
     return app
