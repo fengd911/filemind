@@ -84,8 +84,17 @@ jobs:
             } catch {}
           }
           Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
+          if (-not $ok) {
+            Write-Host "Process exited: $($proc.HasExited) ExitCode: $($proc.ExitCode)"
+            $logFile = Join-Path $homeDir "backend.log"
+            if (Test-Path $logFile) {
+              Write-Host "=== backend.log ==="
+              Get-Content $logFile
+            }
+            Remove-Item -Recurse -Force $homeDir -ErrorAction SilentlyContinue
+            throw "Windows sidecar smoke test failed"
+          }
           Remove-Item -Recurse -Force $homeDir -ErrorAction SilentlyContinue
-          if (-not $ok) { throw "Windows sidecar smoke test failed" }
 
       - name: Install JS deps & build Tauri Windows installers
         run: |
