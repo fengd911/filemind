@@ -45,7 +45,6 @@ CREATE INDEX IF NOT EXISTS idx_files_ext ON files(ext);
 CREATE INDEX IF NOT EXISTS idx_files_mtime ON files(mtime);
 CREATE INDEX IF NOT EXISTS idx_files_size ON files(size);
 CREATE INDEX IF NOT EXISTS idx_files_source_app ON files(source_app);
-CREATE INDEX IF NOT EXISTS idx_files_open_count ON files(open_count);
 
 CREATE TABLE IF NOT EXISTS file_text (
     file_id INTEGER PRIMARY KEY,

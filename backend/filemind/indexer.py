@@ -440,6 +440,62 @@ def record_file_open(
         _do()
 
 
+def backfill_v2_name_keys(
+    conn: sqlite3.Connection,
+    lock: threading.Lock | None = None,
+    batch_size: int = 300,
+) -> int:
+    """Populate pinyin/English abbreviation keys for migrated V1 rows in low-impact batches."""
+    updated_total = 0
+    last_id = 0
+    while True:
+        def _fetch() -> list[sqlite3.Row]:
+            return conn.execute(
+                """
+                SELECT id, name
+                  FROM files
+                 WHERE id > ? AND name_pinyin_abbr = ''
+                 ORDER BY id ASC
+                 LIMIT ?
+                """,
+                (last_id, batch_size),
+            ).fetchall()
+
+        if lock:
+            with lock:
+                rows = _fetch()
+        else:
+            rows = _fetch()
+        if not rows:
+            break
+
+        updates: list[tuple[str, str, str, int]] = []
+        for r in rows:
+            last_id = int(r["id"])
+            py_full, py_abbr, en_abbr = build_name_keys(r["name"] or "")
+            if py_full or py_abbr or en_abbr:
+                updates.append((py_full, py_abbr, en_abbr, last_id))
+
+        if updates:
+            def _apply() -> None:
+                conn.executemany(
+                    "UPDATE files SET name_pinyin_full = ?, name_pinyin_abbr = ?, name_en_abbr = ? WHERE id = ?",
+                    updates,
+                )
+                conn.commit()
+
+            if lock:
+                with lock:
+                    _apply()
+            else:
+                _apply()
+            updated_total += len(updates)
+
+        time.sleep(0.01)
+
+    return updated_total
+
+
 def index_root(
     conn: sqlite3.Connection,
     root_id: int,

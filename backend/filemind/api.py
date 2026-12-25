@@ -19,7 +19,13 @@ from pydantic import BaseModel
 from .config import Settings, load_settings, save_settings
 from .db import connect, init_db
 from .inbox import list_ops, preview_inbox, restore_op, run_inbox
-from .indexer import index_root, record_file_open, search_files, should_throttle_for_battery
+from .indexer import (
+    backfill_v2_name_keys,
+    index_root,
+    record_file_open,
+    search_files,
+    should_throttle_for_battery,
+)
 from .parser import preload_jieba
 from .preview import assert_path_in_roots, build_preview, guess_media_type
 from .sources import detect_sources
@@ -50,6 +56,10 @@ class AppState:
     def start_background(self) -> None:
         settings = load_settings()
         threading.Thread(target=preload_jieba, daemon=True).start()
+        threading.Thread(
+            target=lambda: backfill_v2_name_keys(self.conn, lock=self.db_lock),
+            daemon=True,
+        ).start()
         self.watcher.start(settings.ignore_patterns)
         self._stop_scheduler.clear()
         self._scheduler_thread = threading.Thread(target=self._inbox_loop, daemon=True)
