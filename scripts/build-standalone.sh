@@ -43,9 +43,10 @@ echo "==> Building standalone Tauri FileMind.app"
 cd "$REPO_DIR"
 npm run tauri build -- --bundles app
 
+VERSION="$(node -p "require('$REPO_DIR/package.json').version")"
 APP_PATH="$TAURI_DIR/target/release/bundle/macos/FileMind.app"
 DMG_DIR="$TAURI_DIR/target/release/bundle/dmg"
-DMG_PATH="$DMG_DIR/FileMind_0.2.0_aarch64_standalone.dmg"
+DMG_PATH="$DMG_DIR/FileMind_${VERSION}_aarch64_standalone.dmg"
 
 echo "==> Ad-hoc signing nested libraries and FileMind.app"
 xattr -cr "$APP_PATH"

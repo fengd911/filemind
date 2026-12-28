@@ -44,6 +44,42 @@ export function sourceLabel(src: string | null | undefined): string {
   }
 }
 
+const EXT_GROUPS: Record<string, string[]> = {
+  pdf: [".pdf"],
+  doc: [".doc", ".docx", ".rtf", ".pages", ".wps"],
+  xls: [".xls", ".xlsx", ".csv", ".tsv", ".numbers", ".et"],
+  ppt: [".ppt", ".pptx", ".key", ".dps"],
+  md: [".md", ".markdown", ".txt", ".log"],
+  img: [".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".bmp", ".heic"],
+  zip: [".zip", ".rar", ".7z", ".tar", ".gz", ".dmg"],
+  media: [".mp4", ".mov", ".mp3", ".wav", ".m4a", ".avi", ".mkv"],
+};
+
+/** Short extension label + color group for the file-type glyph. */
+export function extInfo(name: string): { label: string; group: string } {
+  const dot = name.lastIndexOf(".");
+  const ext = dot >= 0 ? name.slice(dot).toLowerCase() : "";
+  let group = "code";
+  for (const [g, list] of Object.entries(EXT_GROUPS)) {
+    if (list.includes(ext)) {
+      group = g;
+      break;
+    }
+  }
+  if (!ext) group = "none";
+  const label = ext ? ext.slice(1, 5).toUpperCase() : "FILE";
+  return { label, group };
+}
+
+export function FileGlyph({ name, size = "md" }: { name: string; size?: "md" | "lg" }) {
+  const { label, group } = extInfo(name);
+  return (
+    <span className={`file-glyph fg-${group} fg-${size}`} aria-hidden="true">
+      {label}
+    </span>
+  );
+}
+
 export function renderHighlighted(snippet: string): React.ReactNode {
   if (!snippet) return null;
   const parts = snippet.split(/(<mark>.*?<\/mark>)/g);

@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { api, SearchHit, SmartView } from "../api";
 import { PreviewPane } from "../components/PreviewPane";
+import { IconSearch } from "../components/Icons";
+import { stripMarkdown } from "../md";
 import {
+  FileGlyph,
   formatBytes,
   formatTime,
   isMac,
@@ -173,15 +176,17 @@ export function SearchPage() {
         </div>
 
         <div className="search-input-wrap">
+          <IconSearch size={20} className="search-icon" />
           <input
             ref={inputRef}
             type="text"
             className="search-input"
-            placeholder="搜索文件名、拼音缩写（bjtk）、英文缩写（qsr）或正文… 支持 ext:pdf from:wechat size:>10m @offline"
+            placeholder="搜索文件名、拼音缩写（bjtk）、英文缩写（qsr）或正文…  ext:pdf  from:wechat  size:>10m  @offline"
             value={q}
             onChange={(e) => setQ(e.target.value)}
             autoFocus
           />
+          {loading && <span className="scan-bar" />}
         </div>
 
         <div className="filter-row">
@@ -224,10 +229,15 @@ export function SearchPage() {
             折叠重复副本
           </label>
 
-          <span style={{ marginLeft: "auto" }}>
-            {loading
-              ? "检索中…"
-              : `共 ${hits.length} 条 · ↑↓ 切换 · Enter 打开 · ${isMac ? "⌘Y" : "Ctrl+Y"} 预览`}
+          <span className="hud-stat">
+            {loading ? (
+              "SCANNING…"
+            ) : (
+              <>
+                <b>{hits.length}</b> 条结果 <kbd>↑↓</kbd> 切换 <kbd>↵</kbd> 打开{" "}
+                <kbd>{isMac ? "⌘Y" : "Ctrl+Y"}</kbd> 预览
+              </>
+            )}
           </span>
         </div>
       </div>
@@ -258,8 +268,10 @@ export function SearchPage() {
                     onClick={() => setSelected(item)}
                     onDoubleClick={() => setPreviewExpanded(true)}
                   >
+                    <FileGlyph name={item.name} />
+                    <div className="result-body">
                     <div className="result-title">
-                      <span>{renderNameWithIndices(item.name, item.name_match_indices)}</span>
+                      <span className="result-name">{renderNameWithIndices(item.name, item.name_match_indices)}</span>
                       {item.source_app && (
                         <span className="badge">来源：{sourceLabel(item.source_app)}</span>
                       )}
@@ -281,7 +293,9 @@ export function SearchPage() {
                       {formatBytes(item.size)} · {formatTime(item.mtime)} · {item.path}
                     </div>
                     {item.snippet && (
-                      <div className="result-snippet">{renderHighlighted(item.snippet)}</div>
+                      <div className="result-snippet">
+                        {renderHighlighted(stripMarkdown(item.snippet))}
+                      </div>
                     )}
                     {dupOpen && item.duplicates && (
                       <div className="dup-list">
@@ -295,6 +309,7 @@ export function SearchPage() {
                         ))}
                       </div>
                     )}
+                    </div>
                   </div>
                 );
               })

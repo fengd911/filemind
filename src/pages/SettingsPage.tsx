@@ -118,7 +118,7 @@ export function SettingsPage({ onConfigured }: { onConfigured?: () => void }) {
   return (
     <div className="page">
       <div className="page-header">
-        <h1>设置与目录管理</h1>
+        <h1 data-code="MODULE 04 · CONFIG">设置与目录管理</h1>
         <button
           className="btn btn-primary"
           onClick={handleReindex}

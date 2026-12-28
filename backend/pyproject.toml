@@ -1,6 +1,6 @@
 [project]
 name = "filemind-backend"
-version = "0.2.0"
+version = "0.3.0"
 description = "FileMind V2.0 local file search, in-app preview, backup snapshot, and inbox backend"
 requires-python = ">=3.11"
 dependencies = [

@@ -26,7 +26,7 @@ export function StoragePage() {
   return (
     <div className="page">
       <div className="page-header">
-        <h1>空间看板（只读分析）</h1>
+        <h1 data-code="MODULE 03 · STORAGE">空间看板（只读分析）</h1>
         <button className="btn" onClick={load}>
           刷新统计
         </button>
@@ -116,15 +116,7 @@ export function StoragePage() {
               <div className="muted">未发现完全相同的重复文件。</div>
             ) : (
               data.duplicates.map((g) => (
-                <div
-                  key={g.hash}
-                  style={{
-                    border: "1px solid #eef0f4",
-                    borderRadius: 8,
-                    padding: 10,
-                    marginBottom: 10,
-                  }}
-                >
+                <div key={g.hash} className="dup-group-card">
                   <div className="row-inline" style={{ marginBottom: 6 }}>
                     <strong>{g.count} 份相同内容</strong>
                     <span className="muted">

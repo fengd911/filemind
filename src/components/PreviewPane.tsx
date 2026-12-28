@@ -1,12 +1,33 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import DOMPurify from "dompurify";
 import hljs from "highlight.js";
-import "highlight.js/styles/github.css";
-import { marked } from "marked";
+import "highlight.js/styles/github-dark.css";
 import * as pdfjsLib from "pdfjs-dist";
 import pdfWorkerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import { api, PreviewResponse, SearchHit } from "../api";
-import { formatBytes, formatTime, isMac, renderHighlighted, sourceLabel } from "../utils";
+import { FileGlyph, formatBytes, formatTime, isMac, renderHighlighted, sourceLabel } from "../utils";
+import {
+  IconCollapse,
+  IconCopy,
+  IconExpand,
+  IconEye,
+  IconFolder,
+  IconOpen,
+} from "./Icons";
+import {
+  enhanceMarkdownInHtml,
+  hasInlineMarkdown,
+  looksLikeMarkdown,
+  renderInlineMarkdown,
+  renderMarkdown,
+  sanitize,
+  stripMarkdown,
+} from "../md";
+
+/** Render a short string, upgrading inline Markdown (bold, code…) when present. */
+function MdInline({ text }: { text: string }) {
+  if (!hasInlineMarkdown(text)) return <>{text}</>;
+  return <span dangerouslySetInnerHTML={{ __html: renderInlineMarkdown(text) }} />;
+}
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
 
@@ -26,26 +47,10 @@ function setCached(key: string, val: PreviewResponse) {
   }
 }
 
-function sanitizeHtml(rawHtml: string): string {
-  const clean = DOMPurify.sanitize(rawHtml, {
-    FORBID_TAGS: ["script", "iframe", "object", "embed", "form"],
-    FORBID_ATTR: ["onerror", "onload", "onclick", "onmouseover"],
-  });
-  // Strip external tracking images (http/https) inside docx/md previews
-  const wrapper = document.createElement("div");
-  wrapper.innerHTML = clean;
-  wrapper.querySelectorAll("img").forEach((img) => {
-    const src = img.getAttribute("src") || "";
-    if (/^https?:\/\//i.test(src)) {
-      img.removeAttribute("src");
-      img.setAttribute("alt", img.getAttribute("alt") || "（已拦截外部图片）");
-    }
-  });
-  wrapper.querySelectorAll("a").forEach((a) => {
-    a.setAttribute("target", "_blank");
-    a.setAttribute("rel", "noreferrer noopener");
-  });
-  return wrapper.innerHTML;
+// Word HTML is sanitized FIRST (never parse untrusted markup unsanitized), then
+// pasted Markdown (## / ** / - / | tables) is upgraded into real formatting.
+function renderDocxHtml(rawHtml: string): string {
+  return enhanceMarkdownInHtml(sanitize(rawHtml));
 }
 
 function PdfViewer({ rawUrl }: { rawUrl: string }) {
@@ -291,18 +296,29 @@ export function PreviewPane({
 
   const sanitizedDocxHtml = useMemo(() => {
     if (!data || data.kind !== "html") return "";
-    return sanitizeHtml(data.html);
+    return renderDocxHtml(data.html);
+  }, [data]);
+
+  // Plain-text files (.txt/.log) that actually contain Markdown get a rich view too
+  const textIsMarkdown = useMemo(() => {
+    if (!data) return false;
+    if (data.kind === "markdown") return true;
+    if (data.kind === "code" && data.language === "plaintext") return looksLikeMarkdown(data.text);
+    return false;
   }, [data]);
 
   const renderedMdHtml = useMemo(() => {
-    if (!data || data.kind !== "markdown") return "";
-    const full = data.text + extraText;
-    const html = marked.parse(full, { async: false }) as string;
-    return sanitizeHtml(html);
-  }, [data, extraText]);
+    if (!data || !textIsMarkdown || (data.kind !== "markdown" && data.kind !== "code")) return "";
+    return renderMarkdown(data.text + extraText);
+  }, [data, extraText, textIsMarkdown]);
+
+  const offlineMdHtml = useMemo(() => {
+    if (!data || data.kind !== "offline_snapshot" || !data.text) return "";
+    return looksLikeMarkdown(data.text) ? renderMarkdown(data.text) : "";
+  }, [data]);
 
   const highlightedCode = useMemo(() => {
-    if (!data || data.kind !== "code") return "";
+    if (!data || data.kind !== "code" || textIsMarkdown) return "";
     let full = data.text + extraText;
     if (data.language === "json" && prettyJson && !data.has_more) {
       try {
@@ -319,12 +335,16 @@ export function PreviewPane({
     } catch {
       return "";
     }
-  }, [data, extraText, prettyJson]);
+  }, [data, extraText, prettyJson, textIsMarkdown]);
 
   if (!item) {
     return (
       <div className="preview-pane">
-        <div className="empty">选择左侧文件查看预览（支持 ↑↓ 切换、Space 快速预览、Enter 打开）</div>
+        <div className="empty empty-hud">
+          <div className="empty-reticle" />
+          <div>选择左侧文件查看预览</div>
+          <div className="muted">↑↓ 切换 · Space 快速预览 · Enter 打开</div>
+        </div>
       </div>
     );
   }
@@ -332,14 +352,21 @@ export function PreviewPane({
   return (
     <div className={`preview-pane ${expanded ? "preview-expanded" : ""}`}>
       <div className="preview-header">
-        <div className="result-title" style={{ fontSize: 15 }}>
-          <span>{item.name}</span>
-          {!item.online && (
-            <span className="badge badge-offline">离线 · {item.root_label}</span>
-          )}
-          {item.source_app && (
-            <span className="badge">来自：{sourceLabel(item.source_app)}</span>
-          )}
+        <div className="preview-title-row">
+          <FileGlyph name={item.name} size="lg" />
+          <div style={{ minWidth: 0 }}>
+            <div className="preview-title">{item.name}</div>
+            <div className="preview-meta">
+              <span>{formatBytes(item.size)}</span>
+              <span>{formatTime(item.mtime)}</span>
+              {!item.online && (
+                <span className="badge badge-offline">离线 · {item.root_label}</span>
+              )}
+              {item.source_app && (
+                <span className="badge">来自：{sourceLabel(item.source_app)}</span>
+              )}
+            </div>
+          </div>
         </div>
         <div className="preview-actions">
           <button
@@ -347,36 +374,39 @@ export function PreviewPane({
             disabled={!item.online}
             onClick={() => api.openFile(item.path).catch((e) => onError(e.message))}
           >
-            打开 (Enter)
+            <IconOpen size={14} /> 打开
           </button>
           <button
             className="btn btn-sm"
             disabled={!item.online}
             onClick={() => api.revealFile(item.path).catch((e) => onError(e.message))}
           >
-            {isMac ? "Finder 定位" : "打开所在文件夹"}
+            <IconFolder size={14} /> {isMac ? "Finder 定位" : "打开所在文件夹"}
           </button>
           <button
             className="btn btn-sm"
             disabled={!item.online}
             onClick={() => api.quicklook(item.path).catch((e) => onError(e.message))}
           >
-            {isMac ? "Quick Look (Space)" : "系统预览 (Space)"}
+            <IconEye size={14} /> {isMac ? "Quick Look" : "系统预览"}
           </button>
           <button className="btn btn-sm" onClick={() => handleCopyPath(item.path)}>
-            {copied ? "已复制" : "复制路径"}
+            <IconCopy size={14} /> {copied ? "已复制" : "复制路径"}
           </button>
-          <button className="btn btn-sm" onClick={onToggleExpand}>
-            {expanded ? "收起宽屏" : "宽屏预览"}
+          <button className="btn btn-sm btn-ghost" onClick={onToggleExpand}>
+            {expanded ? <IconCollapse size={14} /> : <IconExpand size={14} />}
+            {expanded ? "收起" : "宽屏"}
           </button>
         </div>
-        <div className="muted" style={{ fontSize: 12, wordBreak: "break-all" }}>
-          {formatBytes(item.size)} · {formatTime(item.mtime)} · {item.path}
-        </div>
+        <div className="preview-path">{item.path}</div>
       </div>
 
       <div className="preview-body">
-        {loading && <div className="muted" style={{ padding: 12 }}>加载预览中…</div>}
+        {loading && (
+          <div className="loading-hud">
+            <span className="scan-bar static" /> 正在解析文档…
+          </div>
+        )}
 
         {!loading && data?.kind === "pdf" && <PdfViewer rawUrl={data.raw_url} />}
 
@@ -457,7 +487,9 @@ export function PreviewPane({
                     <tr key={ri} className={ri === 0 ? "table-head-row" : ""}>
                       <td className="row-num">{ri + 1}</td>
                       {row.map((cell, ci) => (
-                        <td key={ci}>{cell}</td>
+                        <td key={ci} title={cell.length > 40 ? cell : undefined}>
+                          <MdInline text={cell} />
+                        </td>
                       ))}
                     </tr>
                   ))}
@@ -479,36 +511,39 @@ export function PreviewPane({
             {data.slides.map((s) => (
               <div key={s.index} className="slide-card">
                 <div className="slide-title">
-                  <span className="badge">P{s.index}</span> {s.title}
+                  <span className="badge">P{s.index}</span> <MdInline text={s.title} />
                 </div>
                 {s.bullets.length > 0 && (
                   <ul>
                     {s.bullets.map((b, i) => (
-                      <li key={i}>{b}</li>
+                      <li key={i}>
+                        <MdInline text={b.replace(/^\s*[-*+•]\s+/, "")} />
+                      </li>
                     ))}
                   </ul>
                 )}
-                {s.notes && <div className="slide-notes">备注：{s.notes}</div>}
+                {s.notes && (
+                  <div className="slide-notes">
+                    备注：<MdInline text={s.notes} />
+                  </div>
+                )}
               </div>
             ))}
           </div>
         )}
 
-        {!loading && data?.kind === "markdown" && (
+        {!loading && (data?.kind === "markdown" || (data?.kind === "code" && textIsMarkdown)) && (
           <div>
             <div className="preview-subbar">
-              <button
-                className={`btn btn-sm ${!mdRaw ? "btn-primary" : ""}`}
-                onClick={() => setMdRaw(false)}
-              >
-                富文本视图
-              </button>
-              <button
-                className={`btn btn-sm ${mdRaw ? "btn-primary" : ""}`}
-                onClick={() => setMdRaw(true)}
-              >
-                Markdown 源码
-              </button>
+              <div className="seg">
+                <button className={`seg-btn ${!mdRaw ? "active" : ""}`} onClick={() => setMdRaw(false)}>
+                  排版视图
+                </button>
+                <button className={`seg-btn ${mdRaw ? "active" : ""}`} onClick={() => setMdRaw(true)}>
+                  源文本
+                </button>
+              </div>
+              {data.kind === "code" && <span className="muted">已自动识别为 Markdown 格式</span>}
               {data.has_more && (
                 <button className="btn btn-sm" onClick={loadMoreText}>
                   加载更多
@@ -516,17 +551,17 @@ export function PreviewPane({
               )}
             </div>
             {mdRaw ? (
-              <pre className="code-preview">{data.text + extraText}</pre>
+              <pre className="code-preview code-wrap">{data.text + extraText}</pre>
             ) : (
               <div
-                className="doc-html-view"
+                className="doc-html-view md-view"
                 dangerouslySetInnerHTML={{ __html: renderedMdHtml }}
               />
             )}
           </div>
         )}
 
-        {!loading && data?.kind === "code" && (
+        {!loading && data?.kind === "code" && !textIsMarkdown && (
           <div>
             <div className="preview-subbar">
               <span className="badge">{data.language}</span>
@@ -588,13 +623,17 @@ export function PreviewPane({
             <div className="banner-warn">
               当前为离线文本快照（来自 <strong>{data.root_label}</strong>），插盘后可查看完整排版。
             </div>
-            <div className="preview-snippet">
-              {data.text
-                ? data.text
-                : item.snippet
-                  ? renderHighlighted(item.snippet)
-                  : "（无缓存文本快照）"}
-            </div>
+            {offlineMdHtml ? (
+              <div className="doc-html-view md-view" dangerouslySetInnerHTML={{ __html: offlineMdHtml }} />
+            ) : (
+              <div className="preview-snippet">
+                {data.text
+                  ? data.text
+                  : item.snippet
+                    ? renderHighlighted(stripMarkdown(item.snippet))
+                    : "（无缓存文本快照）"}
+              </div>
+            )}
           </div>
         )}
 
@@ -614,7 +653,7 @@ export function PreviewPane({
 
         {!loading && !data && item.snippet && (
           <div className="preview-snippet">
-            {query ? renderHighlighted(item.snippet) : item.snippet}
+            {query ? renderHighlighted(stripMarkdown(item.snippet)) : stripMarkdown(item.snippet)}
           </div>
         )}
       </div>

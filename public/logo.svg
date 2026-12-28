@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="fm-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#121C3D"/>
+      <stop offset="0.55" stop-color="#0A0F24"/>
+      <stop offset="1" stop-color="#1C1244"/>
+    </linearGradient>
+    <radialGradient id="fm-glow-a" cx="0.26" cy="0.2" r="0.62">
+      <stop offset="0" stop-color="#22D3EE" stop-opacity="0.42"/>
+      <stop offset="1" stop-color="#22D3EE" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="fm-glow-b" cx="0.88" cy="0.92" r="0.6">
+      <stop offset="0" stop-color="#A855F7" stop-opacity="0.45"/>
+      <stop offset="1" stop-color="#A855F7" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="fm-edge" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.55"/>
+      <stop offset="0.38" stop-color="#FFFFFF" stop-opacity="0.06"/>
+      <stop offset="1" stop-color="#C4B5FD" stop-opacity="0.4"/>
+    </linearGradient>
+    <linearGradient id="fm-neon" x1="0.1" y1="0" x2="0.9" y2="1">
+      <stop offset="0" stop-color="#67E8F9"/>
+      <stop offset="0.5" stop-color="#38BDF8"/>
+      <stop offset="1" stop-color="#A855F7"/>
+    </linearGradient>
+    <linearGradient id="fm-orbit" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#A855F7" stop-opacity="0.1"/>
+      <stop offset="0.5" stop-color="#67E8F9" stop-opacity="0.85"/>
+      <stop offset="1" stop-color="#E879F9" stop-opacity="0.2"/>
+    </linearGradient>
+    <filter id="fm-blur" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="22"/>
+    </filter>
+    <filter id="fm-blur-s" x="-100%" y="-100%" width="300%" height="300%">
+      <feGaussianBlur stdDeviation="10"/>
+    </filter>
+    <clipPath id="fm-sq">
+      <rect x="80" y="80" width="864" height="864" rx="200"/>
+    </clipPath>
+  </defs>
+
+  <!-- Squircle body -->
+  <g clip-path="url(#fm-sq)">
+    <rect x="80" y="80" width="864" height="864" fill="url(#fm-bg)"/>
+    <rect x="80" y="80" width="864" height="864" fill="url(#fm-glow-a)"/>
+    <rect x="80" y="80" width="864" height="864" fill="url(#fm-glow-b)"/>
+    <g stroke="#7DD3FC" stroke-opacity="0.07" stroke-width="2">
+      <path d="M80 224H944M80 368H944M80 512H944M80 656H944M80 800H944"/>
+      <path d="M224 80V944M368 80V944M512 80V944M656 80V944M800 80V944"/>
+    </g>
+  </g>
+  <rect x="82" y="82" width="860" height="860" rx="198" fill="none" stroke="url(#fm-edge)" stroke-width="4"/>
+
+  <g transform="translate(-6 -14)">
+    <!-- Orbit (behind) -->
+    <g transform="rotate(-28 480 470)">
+      <ellipse cx="480" cy="470" rx="334" ry="118" fill="none" stroke="url(#fm-orbit)" stroke-width="9"
+               stroke-dasharray="1180 260" stroke-linecap="round"/>
+      <circle cx="170" cy="429" r="30" fill="#67E8F9" filter="url(#fm-blur-s)"/>
+      <circle cx="170" cy="429" r="15" fill="#E0FBFF"/>
+    </g>
+
+    <!-- Glow layer -->
+    <g filter="url(#fm-blur)" opacity="0.85" stroke="url(#fm-neon)" stroke-width="40" fill="none"
+       stroke-linecap="round" stroke-linejoin="round">
+      <path d="M480 240 L679 355 L679 585 L480 700 L281 585 L281 355 Z"/>
+      <path d="M596 672 L704 859"/>
+      <path d="M404 590 V350 H578 M404 465 H532"/>
+    </g>
+
+    <!-- Hex lens + handle -->
+    <g stroke="url(#fm-neon)" fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M480 240 L679 355 L679 585 L480 700 L281 585 L281 355 Z" stroke-width="34"/>
+      <path d="M596 672 L704 859" stroke-width="52"/>
+      <!-- "F" made of data paths -->
+      <path d="M404 590 V350 H578 M404 465 H532" stroke-width="34"/>
+    </g>
+    <path d="M480 240 L679 355 L679 585 L480 700 L281 585 L281 355 Z" fill="#38BDF8" fill-opacity="0.06"/>
+
+    <!-- Knowledge nodes -->
+    <g>
+      <circle cx="578" cy="350" r="34" fill="#67E8F9" filter="url(#fm-blur-s)" opacity="0.9"/>
+      <circle cx="578" cy="350" r="24" fill="#F0FDFF"/>
+      <circle cx="532" cy="465" r="20" fill="#E0F2FE"/>
+      <circle cx="404" cy="590" r="20" fill="#E9D5FF"/>
+    </g>
+  </g>
+</svg>

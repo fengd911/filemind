@@ -108,7 +108,7 @@ export function InboxPage() {
   return (
     <div className="page">
       <div className="page-header">
-        <h1>统一收件箱（下载归集）</h1>
+        <h1 data-code="MODULE 02 · INBOX">统一收件箱（下载归集）</h1>
         <div className="row-inline">
           <button className="btn" onClick={refresh} disabled={busy}>
             刷新预览
