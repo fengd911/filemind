@@ -1,4 +1,4 @@
-# FileMind（V2.0 · macOS & Windows）
+# FileMind（v0.3.0 · macOS & Windows）
 
 本地优先（Local-First）的个人文件极速检索、程序内多格式预览、离线备份盘快照、下载统一归集（微信 / 浏览器 / 飞书）与空间看板桌面应用。
 
@@ -12,8 +12,8 @@
 
 | 平台 | 安装包 | 说明 |
 | :--- | :--- | :--- |
-| **macOS**（Apple Silicon） | `FileMind_0.2.0_aarch64_standalone.dmg` | M1/M2/M3/M4，内嵌完整后端与 ad-hoc 签名 |
-| **Windows**（64 位） | `FileMind_0.2.0_x64-setup.exe`（推荐）或 `.msi` | 内嵌无黑框后端，自动适配 Windows 微信/下载目录 |
+| **macOS**（Apple Silicon） | `FileMind_0.3.0_aarch64_standalone.dmg` | M1/M2/M3/M4，内嵌完整后端与 ad-hoc 签名 |
+| **Windows**（64 位） | `FileMind_0.3.0_x64-setup.exe`（推荐）或 `.msi` | 内嵌无黑框后端，自动适配 Windows 微信/下载目录 |
 
 ### macOS 安装步骤
 1. 双击打开 `.dmg`，将 **`FileMind.app`** 拖进 **「应用程序（Applications）」** 文件夹。
@@ -22,7 +22,7 @@
 4. 独立版启动日志位于：`~/Library/Logs/FileMind/backend.log`；数据目录：`~/Library/Application Support/FileMind/`。
 
 ### Windows 安装步骤
-1. 双击运行 **`FileMind_0.2.0_x64-setup.exe`**（或 `.msi`）按向导完成安装。
+1. 双击运行 **`FileMind_0.3.0_x64-setup.exe`**（或 `.msi`）按向导完成安装。
 2. 若出现 **Windows Defender SmartScreen「Windows 已保护你的电脑」** 提示（因开源项目未购买商业代码签名证书），点击 **「更多信息」→「仍要运行」** 即可。
 3. 首次运行会自动探测浏览器 `Downloads` 目录及微信文件目录（含注册表自定义 `FileSavePath`、`WeChat Files`、`xwechat_files`），并通过 NTFS `Zone.Identifier` 读取下载来源 URL。
 4. 独立版启动日志位于：`%LOCALAPPDATA%\FileMind\logs\backend.log`；数据目录：`%LOCALAPPDATA%\FileMind\`。
@@ -34,7 +34,10 @@
 
 ---
 
-## V2.0 核心能力
+## v0.3.0 核心能力
+
+- **Deep Space HUD 科幻界面与全新 Logo**：深空暗色画布 + 静态星云渐变与微弱 HUD 网格、磨砂玻璃侧栏、青→紫高光描边卡片、HUD 四角准星与扩展名着色文档徽标；全新六边形霓虹 `F` + 轨道知识节点 Logo 及全平台应用图标。
+- **Markdown 星号与多格式内嵌格式修复**：支持中文标点紧邻的 `*` / `**` / `***` / `~~` 解析（同时保留 `2 * 3 * 4`、`file__name__test` 等字面量）；`.txt`/`.log` 及离线快照自动识别 Markdown 并提供排版/源文本切换；`.docx`、`.pptx`、`.xlsx` 中粘贴的 Markdown 标记也可自动渲染；搜索摘要去除星号同时保留命中高亮。
 
 - **程序内多格式预览**：PDF（按页懒加载）、Word（`.docx` 结构化 HTML + 安全清洗）、Excel/CSV（多 Sheet 分页 500×50）、PPT（分页卡片流 + 备注）、Markdown（富文本/源码切换）、代码/大文本（语法高亮 + JSON 格式化 + 200KB 分块）、图片（缩放/旋转）、ZIP 包内清单；其余格式按 `Space` 或 `⌘Y`/`Ctrl+Y` 调用系统预览（macOS 原生 Quick Look / Windows 默认程序）；离线备份盘自动降级显示本地文本快照。
 - **模糊与字母缩写检索**：中文拼音首字母（支持多音字，如 `bjtk` → 报价条款，`cqxm`/`zqxm` → 重庆项目）、全拼、英文/驼峰缩写（如 `q4sr`/`qsr` → `Q4_Sales_Report`）、子序列与编辑距离容错、正文 FTS5 `trigram` 兜底，并高亮命中的对应汉字/字母。
@@ -59,4 +62,4 @@ cd backend && uv run pytest -q
 .\scripts\build-windows.ps1
 ```
 
-推送形如 `v0.2.0` 的标签会自动触发 `.github/workflows/release.yml`，在云端并行构建 **Windows（`.exe`/`.msi`）** 与 **macOS（`.dmg`）** 安装包并发布到 GitHub Releases。
+推送形如 `v0.3.0` 的标签会自动触发 `.github/workflows/release.yml`，在云端并行构建 **Windows（`.exe`/`.msi`）** 与 **macOS（`.dmg`）** 安装包并发布到 GitHub Releases。

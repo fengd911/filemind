@@ -24,6 +24,11 @@ jobs:
 
             本地优先（Local-First）的个人文件极速检索、程序内多格式预览、离线备份盘快照与下载统一归集工具。所有安装包均为**完全独立版**，无需安装 Python / Node.js / uv。
 
+            ### 本版更新（v0.3.0）
+            - **Deep Space HUD 科幻界面改版**：深空暗色画布、静态星云与微弱 HUD 网格、磨砂玻璃侧栏、青→紫高光描边、选中项四角准星与按扩展名着色的文档微缩徽标（静态背景，低资源占用）。
+            - **全新科幻 Logo 与双平台图标**：六边形霓虹镜片 `F` + 轨道知识节点设计，已重新生成 macOS `.icns`、Windows `.ico` 及各尺寸 PNG。
+            - **Markdown 星号预览修复**：修复中文标点紧邻 `*`/`**`/`***`/`~~` 显示为星号的问题；支持 `.txt`/`.log`/离线快照自动识别 Markdown 排版并保留「排版视图 / 源文本」切换；支持 `.docx`/`.pptx`/`.xlsx` 中粘贴的 Markdown 格式渲染；搜索摘要去除星号同时保留高亮。
+
             ### 下载说明
             - **macOS（Apple Silicon M1/M2/M3/M4）**：下载 `FileMind_*_aarch64_standalone.dmg`
             - **Windows（64 位，推荐）**：下载 `FileMind_*_x64-setup.exe`（NSIS 安装包）或 `FileMind_*_x64_en-US.msi`
